@@ -20,5 +20,17 @@
   "phone": "Téléphone",
   "address": "Adresse",
   "registerCompany": "Enregistrer une Nouvelle Compagnie",
-  "allCompanies": "Toutes les Compagnies Enregistrées"
+  "allCompanies": "Toutes les Compagnies Enregistrées",
+  "statusUpdated": "Statut mis à jour avec succès !",
+  "driverAssignedSuccess": "Chauffeur assigné avec succès !",
+  "failedToUpdate": "Échec de la mise à jour.",
+  "failedToLoad": "Échec du chargement des réservations.",
+  "rideStatus": {
+    "PENDING_ASSIGNMENT": "En attente",
+    "ACCEPTED_BY_DRIVER": "Acceptée",
+    "EN_ROUTE_TO_PICKUP": "En route",
+    "TRIP_IN_PROGRESS": "En cours",
+    "COMPLETED": "Terminée",
+    "CANCELLED": "Annulée"
+    }
 }

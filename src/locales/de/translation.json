@@ -20,5 +20,17 @@
   "phone": "Telefon",
   "address": "Adresse",
   "registerCompany": "Neues Taxiunternehmen registrieren",
-  "allCompanies": "Alle registrierten Taxiunternehmen"
+  "allCompanies": "Alle registrierten Taxiunternehmen",
+  "statusUpdated": "Buchungsstatus aktualisiert!",
+  "driverAssignedSuccess": "Fahrer zugewiesen!",
+  "failedToUpdate": "Fehler beim Aktualisieren des Status.",
+  "failedToLoad": "Fehler beim Laden der Buchungen.",
+  "rideStatus": {
+    "PENDING_ASSIGNMENT": "Ausstehend",
+    "ACCEPTED_BY_DRIVER": "Angenommen",
+    "EN_ROUTE_TO_PICKUP": "Unterwegs",
+    "TRIP_IN_PROGRESS": "Fahrt läuft",
+    "COMPLETED": "Abgeschlossen",
+    "CANCELLED": "Storniert"
+  }
 }

@@ -20,5 +20,17 @@
   "phone": "Phone",
   "address": "Address",
   "registerCompany": "Register New Taxi Company",
-  "allCompanies": "All Registered Taxi Companies"
+  "allCompanies": "All Registered Taxi Companies",
+  "statusUpdated": "Booking status updated!",
+  "driverAssignedSuccess": "Driver assigned!",
+  "failedToUpdate": "Failed to update status.",
+  "failedToLoad": "Failed to load bookings.",
+  "rideStatus": {
+    "PENDING_ASSIGNMENT": "Pending",
+    "ACCEPTED_BY_DRIVER": "Accepted",
+    "EN_ROUTE_TO_PICKUP": "En Route",
+    "TRIP_IN_PROGRESS": "In Progress",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled"
+    }
 }
