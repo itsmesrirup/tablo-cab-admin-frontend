@@ -154,7 +154,7 @@ export default function DispatchDashboard() {
                                         <Typography variant="body2" fontWeight="bold">
                                             {ride.scheduledPickupTime 
                                                 ? new Date(ride.scheduledPickupTime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) 
-                                                : 'ASAP (Immediate)'}
+                                                : t('asapLabel')}
                                         </Typography>
                                     </Box>
 
@@ -168,8 +168,8 @@ export default function DispatchDashboard() {
 
                                     {/* Route */}
                                     <Box sx={{ mb: 2 }}>
-                                        <Typography variant="body2" sx={{ mb: 0.5 }}>📍 <strong>{t('pickup') || 'Pickup'}:</strong> {ride.pickupAddress}</Typography>
-                                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>🏁 <strong>{t('dropoff') || 'Dropoff'}:</strong> {ride.dropoffAddress}</Typography>
+                                        <Typography variant="body2" sx={{ mb: 0.5 }}>📍 <strong>{t('pickupLabel')}:</strong> {ride.pickupAddress}</Typography>
+                                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>🏁 <strong>{t('dropoffLabel')}:</strong> {ride.dropoffAddress}</Typography>
                                     </Box>
 
                                     <Divider sx={{ my: 1.5 }} />

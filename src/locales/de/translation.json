@@ -32,5 +32,8 @@
     "TRIP_IN_PROGRESS": "Fahrt läuft",
     "COMPLETED": "Abgeschlossen",
     "CANCELLED": "Storniert"
-  }
+  },
+  "asapLabel": "Sofort (Schnellstmöglich)",
+  "pickupLabel": "Abholung",
+  "dropoffLabel": "Ziel"
 }

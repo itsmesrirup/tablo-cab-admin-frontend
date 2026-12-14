@@ -32,5 +32,8 @@
     "TRIP_IN_PROGRESS": "En cours",
     "COMPLETED": "Terminée",
     "CANCELLED": "Annulée"
-    }
+    },
+  "asapLabel": "Dès que possible",
+  "pickupLabel": "Départ",
+  "dropoffLabel": "Arrivée"
 }
