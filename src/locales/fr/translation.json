@@ -27,6 +27,7 @@
   "failedToLoad": "Échec du chargement des réservations.",
   "rideStatus": {
     "PENDING_ASSIGNMENT": "En attente",
+    "CONFIRMED": "Confirmée",
     "ACCEPTED_BY_DRIVER": "Acceptée",
     "EN_ROUTE_TO_PICKUP": "En route",
     "TRIP_IN_PROGRESS": "En cours",
@@ -35,5 +36,7 @@
     },
   "asapLabel": "Dès que possible",
   "pickupLabel": "Départ",
-  "dropoffLabel": "Arrivée"
+  "dropoffLabel": "Arrivée",
+  "accept": "Accepter", 
+  "reject": "Refuser"
 }

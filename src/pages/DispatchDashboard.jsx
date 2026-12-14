@@ -142,7 +142,7 @@ export default function DispatchDashboard() {
                                         <Typography variant="h6" fontWeight="bold">#{ride.id}</Typography>
                                         <Chip 
                                             label={t(`rideStatus.${ride.status}`, { defaultValue: ride.status })} 
-                                            color={ride.status === 'COMPLETED' ? 'success' : ride.status === 'CANCELLED' ? 'error' : 'warning'} 
+                                            color={ride.status === 'COMPLETED' || ride.status === 'CONFIRMED' ? 'success' : ride.status === 'CANCELLED' ? 'error' : 'warning'}
                                             size="small" 
                                             sx={{ fontWeight: 'bold' }}
                                         />
@@ -201,15 +201,20 @@ export default function DispatchDashboard() {
                                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 3, pt: 2, borderTop: '1px dashed #eee' }}>
                                         <Typography variant="h6" fontWeight="bold" color="primary.main">€{ride.totalPrice?.toFixed(2)}</Typography>
                                         <Box sx={{ display: 'flex', gap: 1 }}>
-                                            {ride.status !== 'COMPLETED' && ride.status !== 'CANCELLED' && (
+                                            {ride.status === 'PENDING_ASSIGNMENT' && (
                                                 <>
-                                                    <Button size="small" variant="contained" color="success" onClick={() => handleUpdateStatus(ride.id, 'COMPLETED')}>
-                                                        {t('complete')}
+                                                    <Button size="small" variant="contained" color="success" onClick={() => handleUpdateStatus(ride.id, 'CONFIRMED')}>
+                                                        {t('accept', 'Accept')}
                                                     </Button>
                                                     <Button size="small" variant="outlined" color="error" onClick={() => handleUpdateStatus(ride.id, 'CANCELLED')}>
-                                                        {t('cancel')}
+                                                        {t('reject', 'Reject')}
                                                     </Button>
                                                 </>
+                                            )}
+                                            {ride.status === 'CONFIRMED' && (
+                                                <Button size="small" variant="contained" color="success" onClick={() => handleUpdateStatus(ride.id, 'COMPLETED')}>
+                                                    {t('complete')}
+                                                </Button>
                                             )}
                                         </Box>
                                     </Box>

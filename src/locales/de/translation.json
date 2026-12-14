@@ -27,6 +27,7 @@
   "failedToLoad": "Fehler beim Laden der Buchungen.",
   "rideStatus": {
     "PENDING_ASSIGNMENT": "Ausstehend",
+    "CONFIRMED": "Bestätigt",
     "ACCEPTED_BY_DRIVER": "Angenommen",
     "EN_ROUTE_TO_PICKUP": "Unterwegs",
     "TRIP_IN_PROGRESS": "Fahrt läuft",
@@ -35,5 +36,7 @@
   },
   "asapLabel": "Sofort (Schnellstmöglich)",
   "pickupLabel": "Abholung",
-  "dropoffLabel": "Ziel"
+  "dropoffLabel": "Ziel",
+  "accept": "Annehmen", 
+  "reject": "Ablehnen"
 }
