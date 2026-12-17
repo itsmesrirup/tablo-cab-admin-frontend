@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import PhoneIcon from '@mui/icons-material/Phone';
 
 export default function DriversPage() {
@@ -11,10 +12,10 @@ export default function DriversPage() {
     const [drivers, setDrivers] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [formData, setFormData] = useState({ name: '', phoneNumber: '' });
+    const [editingDriverId, setEditingDriverId] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Hardcoded to Company ID 1 for MVP testing. In production, derive from logged-in admin user's company ID.
-    const companyId = 1; 
+    const companyId = 1; // MVP Company ID
 
     const fetchDrivers = async () => {
         try {
@@ -36,9 +37,16 @@ export default function DriversPage() {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    const handleAddDriver = async (e) => {
+    const handleSaveDriver = async (e) => {
         e.preventDefault();
         setIsSubmitting(true);
+
+        const url = editingDriverId 
+            ? `${import.meta.env.VITE_API_BASE_URL}/api/drivers/${editingDriverId}`
+            : `${import.meta.env.VITE_API_BASE_URL}/api/drivers`;
+        
+        const method = editingDriverId ? 'PUT' : 'POST';
+
         try {
             const payload = {
                 name: formData.name,
@@ -46,16 +54,17 @@ export default function DriversPage() {
                 companyId: companyId
             };
 
-            const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/drivers`, {
-                method: 'POST',
+            const res = await fetch(url, {
+                method: method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
 
-            if (!res.ok) throw new Error("Failed to add driver");
+            if (!res.ok) throw new Error("Failed to save driver");
             
-            toast.success("Driver added successfully!");
+            toast.success(editingDriverId ? "Driver updated successfully!" : "Driver added successfully!");
             setFormData({ name: '', phoneNumber: '' });
+            setEditingDriverId(null);
             fetchDrivers();
         } catch (err) {
             toast.error(err.message);
@@ -64,7 +73,16 @@ export default function DriversPage() {
         }
     };
 
-    const handleDeleteDriver = async (id) => {
+    const handleEditDriver = (driver) => {
+        setEditingDriverId(driver.id);
+        setFormData({ name: driver.name, phoneNumber: driver.phoneNumber });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleDeleteDriver = async (id, e) => {
+        // Blur button to prevent aria-hidden focus trap warning
+        if (e && e.currentTarget) e.currentTarget.blur();
+
         if (!window.confirm("Are you sure you want to remove this driver?")) return;
         try {
             const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/drivers/${id}`, {
@@ -88,30 +106,33 @@ export default function DriversPage() {
                 <Typography variant="h4" fontWeight="bold">Driver Management</Typography>
             </Box>
 
-            {/* Add Driver Form */}
-            <Paper component="form" onSubmit={handleAddDriver} sx={{ p: 4, mb: 6, borderRadius: 3 }}>
-                <Typography variant="h6" gutterBottom>Add New Driver</Typography>
+            {/* Add / Edit Driver Form */}
+            <Paper component="form" onSubmit={handleSaveDriver} sx={{ p: 4, mb: 6, borderRadius: 3 }}>
+                <Typography variant="h6" gutterBottom>{editingDriverId ? "Edit Driver" : "Add New Driver"}</Typography>
                 <Grid container spacing={2} sx={{ mt: 1 }}>
-                    <Grid item="true" xs={12} sm={5}>
+                    <Grid item="true" xs={12} sm={4}>
                         <TextField 
                             label="Driver Name" name="name" 
                             value={formData.name} onChange={handleInputChange} 
-                            required fullWidth 
-                            placeholder="Ex: Jean Dupont"
+                            required fullWidth placeholder="Ex: Jean Dupont"
                         />
                     </Grid>
-                    <Grid item="true" xs={12} sm={5}>
+                    <Grid item="true" xs={12} sm={4}>
                         <TextField 
                             label="Phone Number" name="phoneNumber" type="tel"
                             value={formData.phoneNumber} onChange={handleInputChange} 
-                            required fullWidth 
-                            placeholder="Ex: 06 12 34 56 78"
+                            required fullWidth placeholder="Ex: 06 12 34 56 78"
                         />
                     </Grid>
-                    <Grid item="true" xs={12} sm={2}>
+                    <Grid item="true" xs={12} sm={4} sx={{ display: 'flex', gap: 1 }}>
                         <Button type="submit" variant="contained" fullWidth disabled={isSubmitting} sx={{ height: '100%' }}>
-                            Add
+                            {editingDriverId ? "Update" : "Add"}
                         </Button>
+                        {editingDriverId && (
+                            <Button variant="outlined" color="inherit" onClick={() => { setEditingDriverId(null); setFormData({ name: '', phoneNumber: '' }); }}>
+                                Cancel
+                            </Button>
+                        )}
                     </Grid>
                 </Grid>
             </Paper>
@@ -125,13 +146,22 @@ export default function DriversPage() {
                     <List>
                         {drivers.map(driver => (
                             <ListItem key={driver.id} divider sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <ListItemText 
-                                    primary={<Typography fontWeight="bold">{driver.name}</Typography>}
-                                    secondary={<Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}><PhoneIcon fontSize="inherit" /> {driver.phoneNumber}</Box>}
-                                />
-                                <IconButton color="error" onClick={() => handleDeleteDriver(driver.id)}>
-                                    <DeleteIcon />
-                                </IconButton>
+                                {/* Replaced ListItemText with clean Box/Typography layout */}
+                                <Box>
+                                    <Typography fontWeight="bold">{driver.name}</Typography>
+                                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', fontSize: '0.875rem', mt: 0.5 }}>
+                                        <PhoneIcon fontSize="inherit" /> {driver.phoneNumber}
+                                    </Box>
+                                </Box>
+
+                                <Box>
+                                    <IconButton color="primary" onClick={() => handleEditDriver(driver)}>
+                                        <EditIcon />
+                                    </IconButton>
+                                    <IconButton color="error" onClick={(e) => handleDeleteDriver(driver.id, e)}>
+                                        <DeleteIcon />
+                                    </IconButton>
+                                </Box>
                             </ListItem>
                         ))}
                     </List>

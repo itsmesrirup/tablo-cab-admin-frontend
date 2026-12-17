@@ -103,17 +103,6 @@ export default function DispatchDashboard() {
         }
     };
 
-    const sendWhatsAppToDriver = (ride) => {
-        const timeStr = ride.scheduledPickupTime ? new Date(ride.scheduledPickupTime).toLocaleString() : 'ASAP';
-        const message = `🚖 *NOUVELLE COURSE*%0A` +
-                        `👤 ${ride.customer?.name} (${ride.customer?.phone})%0A` +
-                        `📍 ${ride.pickupAddress}%0A` +
-                        `🏁 ${ride.dropoffAddress}%0A` +
-                        `⏰ ${timeStr}%0A` +
-                        `💶 €${ride.totalPrice?.toFixed(2)}`;
-        window.open(`https://wa.me/?text=${message}`, '_blank');
-    };
-
     // --- FILTER LOGIC ---
     const filteredRides = rides.filter(ride => {
         // 1. Company Filter (Super Admin only)
@@ -127,6 +116,45 @@ export default function DispatchDashboard() {
         if (tabValue === 3) return ride.status === 'COMPLETED' || ride.status === 'CANCELLED'; // History
         return true; // Tab 0: All
     });
+
+    // ✅ PROPERLY ENCODED WHATSAPP DISPATCH
+    const sendWhatsAppToDriver = (ride) => {
+        const timeStr = ride.scheduledPickupTime 
+            ? new Date(ride.scheduledPickupTime).toLocaleString() 
+            : 'ASAP';
+            
+        const text = `🚖 *NOUVELLE COURSE*%0A` +
+                     `👤 Passager: ${ride.customer?.name} (${ride.customer?.phone})%0A` +
+                     `📍 Départ: ${ride.pickupAddress}%0A` +
+                     `🏁 Arrivée: ${ride.dropoffAddress}%0A` +
+                     `⏰ Heure: ${timeStr}%0A` +
+                     `💶 Tarif: €${ride.totalPrice?.toFixed(2)}`;
+        
+        // encodeURIComponent ensures special characters & emojis pass cleanly into WhatsApp
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    };
+
+    // ✅ SMS FALLBACK (For drivers without WhatsApp)
+    const sendSmsToDriver = (ride) => {
+        const timeStr = ride.scheduledPickupTime 
+            ? new Date(ride.scheduledPickupTime).toLocaleString() 
+            : 'ASAP';
+            
+        const text = `Course Tablo Cabs - De: ${ride.pickupAddress} Vers: ${ride.dropoffAddress} à ${timeStr}. Passager: ${ride.customer?.name} (${ride.customer?.phone})`;
+        
+        // Opens the native SMS app with body pre-filled
+        window.open(`sms:?body=${encodeURIComponent(text)}`, '_self');
+    };
+
+    // ✅ DIRECT CALL FALLBACK (If you have the driver's phone number saved)
+    const callDriver = (driverName, driversList) => {
+        const driverObj = driversList.find(d => d.name === driverName);
+        if (driverObj && driverObj.phoneNumber) {
+            window.open(`tel:${driverObj.phoneNumber}`, '_self');
+        } else {
+            toast.error("Driver phone number not found in directory.");
+        }
+    };
 
     const countAll = rides.filter(r => selectedCompanyFilter === 'ALL' || r.company?.id === Number(selectedCompanyFilter)).length;
     const countPending = rides.filter(r => (selectedCompanyFilter === 'ALL' || r.company?.id === Number(selectedCompanyFilter)) && r.status === 'PENDING_ASSIGNMENT').length;
@@ -218,9 +246,9 @@ export default function DispatchDashboard() {
                                         </Typography>
                                     </Box>
 
-                                    <Typography variant="subtitle1" fontWeight="bold">{ride.customer?.name}</Typography>
-                                    <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
-                                        <PhoneIcon fontSize="inherit" /> <a href={`tel:${ride.customer?.phone}`} style={{ color: 'inherit', textDecoration: 'none' }}>{ride.customer?.phone}</a>
+                                    <Typography variant="subtitle1" fontWeight="bold">{ride.customer?.name || ride.customerName}</Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                        <PhoneIcon fontSize="inherit" /> {ride.customer?.phone || ride.customerPhone}
                                     </Typography>
 
                                     <Divider sx={{ my: 1.5 }} />
@@ -232,7 +260,7 @@ export default function DispatchDashboard() {
 
                                     <Divider sx={{ my: 1.5 }} />
 
-                                    {/* Driver Assignment & WhatsApp */}
+                                    {/* Driver Assignment & Communication Actions */}
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                                         <FormControl size="small" fullWidth>
                                             <InputLabel>{t('assignDriver')}</InputLabel>
@@ -242,16 +270,32 @@ export default function DispatchDashboard() {
                                                 onChange={(e) => setDriverInputs({ ...driverInputs, [ride.id]: e.target.value })}
                                             >
                                                 <MenuItem value=""><em>Unassigned</em></MenuItem>
+                                                
+                                                {/* If driver was deleted but assigned to this ride, show them as a disabled option */}
+                                                {ride.assignedDriverName && !drivers.some(d => d.name === ride.assignedDriverName) && (
+                                                    <MenuItem value={ride.assignedDriverName} disabled>
+                                                        {ride.assignedDriverName} (Deleted)
+                                                    </MenuItem>
+                                                )}
+
                                                 {drivers.map(d => (
                                                     <MenuItem key={d.id} value={d.name}>{d.name} ({d.phoneNumber})</MenuItem>
                                                 ))}
                                             </Select>
                                         </FormControl>
+
                                         <IconButton color="primary" onClick={() => handleSaveDriver(ride.id)} title="Save Driver">
                                             <SaveIcon />
                                         </IconButton>
+
+                                        {/* WhatsApp Button */}
                                         <IconButton color="success" onClick={() => sendWhatsAppToDriver(ride)} title="Send via WhatsApp">
                                             <WhatsAppIcon />
+                                        </IconButton>
+
+                                        {/* SMS Button */}
+                                        <IconButton color="info" onClick={() => sendSmsToDriver(ride)} title="Send via SMS">
+                                            <PhoneIcon />
                                         </IconButton>
                                     </Box>
 
