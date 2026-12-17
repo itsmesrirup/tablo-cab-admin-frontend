@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Paper, Typography, Box, Button, Grid, CircularProgress, Chip, Divider, TextField, IconButton, FormControl, InputLabel, Select, MenuItem, Card, CardContent } from '@mui/material';
+import { Container, Paper, Typography, Box, Button, Grid, CircularProgress, Chip, Divider, TextField, IconButton, FormControl, InputLabel, Select, MenuItem, Card, CardContent, Tabs, Tab } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
 import LocalTaxiIcon from '@mui/icons-material/LocalTaxi';
@@ -12,14 +12,29 @@ export default function DispatchDashboard() {
     const { t } = useTranslation();
     const [rides, setRides] = useState([]);
     const [drivers, setDrivers] = useState([]);
+    const [companies, setCompanies] = useState([]); // For Super Admin filter
+    const [selectedCompanyFilter, setSelectedCompanyFilter] = useState('ALL');
+    const [tabValue, setTabValue] = useState(0); // 0: All, 1: Pending, 2: Confirmed, 3: Completed
     const [isLoading, setIsLoading] = useState(true);
     const [driverInputs, setDriverInputs] = useState({});
+    const [userRole, setUserRole] = useState(null);
 
-    const fetchRidesAndDrivers = async () => {
+    const fetchData = async () => {
         try {
-            const [ridesRes, driversRes] = await Promise.all([
+            // 1. Fetch User Profile to check role
+            const userRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/me`, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` }
+            });
+            if (userRes.ok) {
+                const userData = await userRes.json();
+                setUserRole(userData.role);
+            }
+
+            // 2. Fetch Rides, Drivers, and Companies in parallel
+            const [ridesRes, driversRes, compsRes] = await Promise.all([
                 fetch(`${import.meta.env.VITE_API_BASE_URL}/api/rides/company/all`),
-                fetch(`${import.meta.env.VITE_API_BASE_URL}/api/drivers/company/1`)
+                fetch(`${import.meta.env.VITE_API_BASE_URL}/api/drivers/company/1`),
+                fetch(`${import.meta.env.VITE_API_BASE_URL}/api/public/companies/all`)
             ]);
 
             if (ridesRes.ok) {
@@ -36,10 +51,9 @@ export default function DispatchDashboard() {
                 setDriverInputs(initialDrivers);
             }
 
-            if (driversRes.ok) {
-                const driverData = await driversRes.json();
-                setDrivers(driverData);
-            }
+            if (driversRes.ok) setDrivers(await driversRes.json());
+            if (compsRes.ok) setCompanies(await compsRes.json());
+
         } catch (err) {
             toast.error(t('failedToLoad'));
         } finally {
@@ -48,8 +62,8 @@ export default function DispatchDashboard() {
     };
 
     useEffect(() => {
-        fetchRidesAndDrivers();
-        const interval = setInterval(fetchRidesAndDrivers, 10000);
+        fetchData();
+        const interval = setInterval(fetchData, 10000);
         return () => clearInterval(interval);
     }, []);
 
@@ -62,7 +76,7 @@ export default function DispatchDashboard() {
             });
             if (res.ok) {
                 toast.success(t('statusUpdated'));
-                fetchRidesAndDrivers();
+                fetchData();
             }
         } catch (err) {
             toast.error(t('failedToUpdate'));
@@ -72,8 +86,7 @@ export default function DispatchDashboard() {
     const handleSaveDriver = async (rideId) => {
         const driverName = driverInputs[rideId];
         try {
-            // 1. Save the driver name
-            await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/rides/${rideId}/driver`, {
+            const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/rides/${rideId}/driver`, {
                 method: 'PATCH',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -81,21 +94,10 @@ export default function DispatchDashboard() {
                 },
                 body: JSON.stringify({ assignedDriverName: driverName })
             });
-
-            // 2. Automatically update status to ACCEPTED if a driver was assigned
-            if (driverName) {
-                await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/rides/${rideId}/status`, {
-                    method: 'PATCH',
-                    headers: { 
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${localStorage.getItem('authToken')}`
-                    },
-                    body: JSON.stringify({ status: 'ACCEPTED_BY_DRIVER' })
-                });
+            if (res.ok) {
+                toast.success(t('driverAssignedSuccess'));
+                fetchData();
             }
-
-            toast.success(t('driverAssignedSuccess'));
-            fetchRidesAndDrivers();
         } catch (err) {
             toast.error(t('failedToUpdate'));
         }
@@ -112,6 +114,25 @@ export default function DispatchDashboard() {
         window.open(`https://wa.me/?text=${message}`, '_blank');
     };
 
+    // --- FILTER LOGIC ---
+    const filteredRides = rides.filter(ride => {
+        // 1. Company Filter (Super Admin only)
+        if (selectedCompanyFilter !== 'ALL' && ride.company?.id !== Number(selectedCompanyFilter)) {
+            return false;
+        }
+        // 2. Tab Status Filter
+        if (tabValue === 1) return ride.status === 'PENDING_ASSIGNMENT'; // Pending
+        // ✅ COMBINE 'CONFIRMED' AND 'ACCEPTED_BY_DRIVER' INTO THE CONFIRMED TAB
+        if (tabValue === 2) return ride.status === 'CONFIRMED' || ride.status === 'ACCEPTED_BY_DRIVER';
+        if (tabValue === 3) return ride.status === 'COMPLETED' || ride.status === 'CANCELLED'; // History
+        return true; // Tab 0: All
+    });
+
+    const countAll = rides.filter(r => selectedCompanyFilter === 'ALL' || r.company?.id === Number(selectedCompanyFilter)).length;
+    const countPending = rides.filter(r => (selectedCompanyFilter === 'ALL' || r.company?.id === Number(selectedCompanyFilter)) && r.status === 'PENDING_ASSIGNMENT').length;
+    const countConfirmed = rides.filter(r => (selectedCompanyFilter === 'ALL' || r.company?.id === Number(selectedCompanyFilter)) && (r.status === 'CONFIRMED' || r.status === 'ACCEPTED_BY_DRIVER')).length;
+    const countHistory = rides.filter(r => (selectedCompanyFilter === 'ALL' || r.company?.id === Number(selectedCompanyFilter)) && (r.status === 'COMPLETED' || r.status === 'CANCELLED')).length;
+
     if (isLoading) return <Box sx={{ display: 'flex', justifyContent: 'center', mt: 10 }}><CircularProgress /></Box>;
 
     return (
@@ -121,44 +142,82 @@ export default function DispatchDashboard() {
                     <LocalTaxiIcon color="primary" fontSize="large" />
                     <Typography variant="h5" fontWeight="bold">{t('dispatchBoard')}</Typography>
                 </Box>
-                <Button variant="outlined" size="small" onClick={fetchRidesAndDrivers}>{t('refresh')}</Button>
+                
+                <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+                    {/* SUPER ADMIN COMPANY FILTER */}
+                    {userRole === 'SUPER_ADMIN' && (
+                        <FormControl size="small" sx={{ minWidth: 180, bgcolor: 'white', borderRadius: 1 }}>
+                            <InputLabel>Filter Company</InputLabel>
+                            <Select
+                                value={selectedCompanyFilter}
+                                label="Filter Company"
+                                onChange={(e) => setSelectedCompanyFilter(e.target.value)}
+                            >
+                                <MenuItem value="ALL">All Companies</MenuItem>
+                                {companies.map(c => (
+                                    <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
+                    )}
+                    <Button variant="outlined" size="small" onClick={fetchData}>{t('refresh')}</Button>
+                </Box>
             </Box>
 
-            <Typography variant="h6" gutterBottom color="text.secondary">{t('upcomingBookings')}</Typography>
+            {/* STATUS FILTER TABS */}
+            <Paper sx={{ mb: 3, borderRadius: 2 }}>
+                <Tabs 
+                    value={tabValue} 
+                    onChange={(e, val) => setTabValue(val)} 
+                    variant="fullWidth"
+                    textColor="primary"
+                    indicatorColor="primary"
+                >
+                    <Tab label={`${t('tabAll')} (${countAll})`} />
+                    <Tab label={`${t('tabPending')} (${countPending})`} />
+                    <Tab label={`${t('tabConfirmed')} (${countConfirmed})`} />
+                    <Tab label={`${t('tabHistory')} (${countHistory})`} />
+                </Tabs>
+            </Paper>
 
-            {rides.length === 0 ? (
+            {filteredRides.length === 0 ? (
                 <Paper sx={{ p: 4, textAlign: 'center', color: 'text.secondary', borderRadius: 3 }}>
                     <Typography>{t('noBookings')}</Typography>
                 </Paper>
             ) : (
                 <Grid container spacing={3}>
-                    {rides.map(ride => (
+                    {filteredRides.map(ride => (
                         <Grid item="true" xs={12} md={6} lg={4} key={ride.id}>
                             <Card elevation={2} sx={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 3, borderLeft: '5px solid #1976d2' }}>
                                 <CardContent sx={{ flexGrow: 1, p: 3 }}>
                                     
-                                    {/* Top Row: Ref & Status */}
                                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                                        <Typography variant="h6" fontWeight="bold">#{ride.id}</Typography>
+                                        <Box>
+                                            <Typography variant="h6" fontWeight="bold">#{ride.id}</Typography>
+                                            {/* Show company name on Super Admin view */}
+                                            {userRole === 'SUPER_ADMIN' && ride.company && (
+                                                <Typography variant="caption" color="primary.main" fontWeight="bold">
+                                                    🏢 {ride.company.name}
+                                                </Typography>
+                                            )}
+                                        </Box>
                                         <Chip 
                                             label={t(`rideStatus.${ride.status}`, { defaultValue: ride.status })} 
-                                            color={ride.status === 'COMPLETED' || ride.status === 'CONFIRMED' ? 'success' : ride.status === 'CANCELLED' ? 'error' : 'warning'}
+                                            color={ride.status === 'COMPLETED' || ride.status === 'CONFIRMED' ? 'success' : ride.status === 'CANCELLED' ? 'error' : 'warning'} 
                                             size="small" 
                                             sx={{ fontWeight: 'bold' }}
                                         />
                                     </Box>
 
-                                    {/* Time Badge */}
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, color: 'primary.main', bgcolor: 'action.hover', p: 1, borderRadius: 1 }}>
                                         <AccessTimeIcon fontSize="small" />
                                         <Typography variant="body2" fontWeight="bold">
                                             {ride.scheduledPickupTime 
                                                 ? new Date(ride.scheduledPickupTime).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) 
-                                                : t('asapLabel')}
+                                                : 'ASAP (Immediate)'}
                                         </Typography>
                                     </Box>
 
-                                    {/* Passenger info */}
                                     <Typography variant="subtitle1" fontWeight="bold">{ride.customer?.name}</Typography>
                                     <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 2 }}>
                                         <PhoneIcon fontSize="inherit" /> <a href={`tel:${ride.customer?.phone}`} style={{ color: 'inherit', textDecoration: 'none' }}>{ride.customer?.phone}</a>
@@ -166,10 +225,9 @@ export default function DispatchDashboard() {
 
                                     <Divider sx={{ my: 1.5 }} />
 
-                                    {/* Route */}
                                     <Box sx={{ mb: 2 }}>
                                         <Typography variant="body2" sx={{ mb: 0.5 }}>📍 <strong>{t('pickupLabel')}:</strong> {ride.pickupAddress}</Typography>
-                                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>🏁 <strong>{t('dropoffLabel')}:</strong> {ride.dropoffAddress}</Typography>
+                                        <Typography variant="body2" color="text.secondary">🏁 <strong>{t('dropoffLabel')}:</strong> {ride.dropoffAddress}</Typography>
                                     </Box>
 
                                     <Divider sx={{ my: 1.5 }} />

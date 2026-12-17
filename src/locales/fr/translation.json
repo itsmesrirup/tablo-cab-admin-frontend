@@ -38,5 +38,9 @@
   "pickupLabel": "Départ",
   "dropoffLabel": "Arrivée",
   "accept": "Accepter", 
-  "reject": "Refuser"
+  "reject": "Refuser",
+  "tabAll": "Tous",
+  "tabPending": "En attente",
+  "tabConfirmed": "Confirmées",
+  "tabHistory": "Historique"
 }

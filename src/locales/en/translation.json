@@ -38,5 +38,9 @@
   "pickupLabel": "Pickup",
   "dropoffLabel": "Dropoff",
   "accept": "Accept", 
-  "reject": "Reject"
+  "reject": "Reject",
+  "tabAll": "All",
+  "tabPending": "Pending",
+  "tabConfirmed": "Confirmed",
+  "tabHistory": "History"
 }

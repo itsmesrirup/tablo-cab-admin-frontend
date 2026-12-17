@@ -38,5 +38,9 @@
   "pickupLabel": "Abholung",
   "dropoffLabel": "Ziel",
   "accept": "Annehmen", 
-  "reject": "Ablehnen"
+  "reject": "Ablehnen",
+  "tabAll": "Alle",
+  "tabPending": "Ausstehend",
+  "tabConfirmed": "Bestätigt",
+  "tabHistory": "Verlauf"
 }
