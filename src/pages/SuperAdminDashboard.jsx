@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Paper, Typography, Box, TextField, Button, Grid, List, ListItem, ListItemText, Chip, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Divider, IconButton } from '@mui/material';
+import { Container, Paper, Typography, Box, TextField, Button, Grid, List, ListItem, ListItemText, Chip, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Divider, IconButton, Autocomplete } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { toast } from 'react-hot-toast';
 import BusinessIcon from '@mui/icons-material/Business';
@@ -23,6 +23,49 @@ export default function SuperAdminDashboard() {
     const [destCompany, setDestCompany] = useState(null);
     const [destinations, setDestinations] = useState([]);
     const [destForm, setDestForm] = useState({ name: '', address: '', lat: '', lon: '', iconEmoji: '📍', imageUrl: '' });
+    const [editingDestId, setEditingDestId] = useState(null);
+
+    // Add these states inside SuperAdminDashboard
+    const [destAddressInput, setDestAddressInput] = useState('');
+    const [destAddressOptions, setDestAddressOptions] = useState([]);
+    const [isFetchingDestAddress, setIsFetchingDestAddress] = useState(false);
+    const [destCoords, setDestCoords] = useState({ lat: null, lon: null });
+
+    // Add this useEffect to fetch suggestions as you type in the modal
+    useEffect(() => {
+        if (!destAddressInput || destAddressInput.length < 3) {
+            setDestAddressOptions([]);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            setIsFetchingDestAddress(true);
+            try {
+                // Clean the query string
+                const query = destAddressInput.trim();
+                const url = `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(query)}&limit=5`;
+                
+                console.log("Fetching address from:", url); // Check console to verify query
+                
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                console.log("API Response:", data); // Check console to see if features returned
+
+                if (data?.features) {
+                    setDestAddressOptions(data.features.map(f => ({
+                        label: f.properties.label,
+                        lat: f.geometry.coordinates[1],
+                        lon: f.geometry.coordinates[0]
+                    })));
+                }
+            } catch (e) {
+                console.error("Geocoding lookup failed", e);
+            } finally {
+                setIsFetchingDestAddress(false);
+            }
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [destAddressInput]);
 
     const fetchCompanies = async () => {
         try {
@@ -141,31 +184,56 @@ export default function SuperAdminDashboard() {
     const handleAddDestination = async (e) => {
         e.preventDefault();
         try {
+            // Use coordinates selected from autocomplete, or fallback to default Strasbourg center if manual
+            const lat = destCoords.lat || 48.5734;
+            const lon = destCoords.lon || 7.7521;
+
             const payload = {
                 name: destForm.name,
-                address: destForm.address,
+                address: destAddressInput, // Use the verified autocomplete address string
                 iconEmoji: destForm.iconEmoji,
-                companyId: destCompany.id, // ✅ Flat companyId matching DTO
-                lat: parseFloat(destForm.lat) || 48.5734,
-                lon: parseFloat(destForm.lon) || 7.7521,
-                imageUrl: destForm.imageUrl
+                imageUrl: destForm.imageUrl,
+                companyId: destCompany.id,
+                lat: lat,
+                lon: lon
             };
+
+            const url = editingDestId 
+                ? `${import.meta.env.VITE_API_BASE_URL}/api/admin/destinations/${editingDestId}`
+                : `${import.meta.env.VITE_API_BASE_URL}/api/admin/destinations`;
             
-            const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/destinations`, {
-                method: 'POST',
+            const method = editingDestId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method: method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-            if (!res.ok) throw new Error("Failed to add destination");
+            if (!res.ok) throw new Error("Failed to save destination");
             
-            toast.success("Destination shortcut added!");
-            setDestForm({ name: '', address: '', lat: '', lon: '', iconEmoji: '📍', imageUrl: '' });
+            toast.success(editingDestId ? "Destination updated with precise GPS!" : "Destination added with precise GPS!");
+            setDestForm({ name: '', imageUrl: '', iconEmoji: '📍' });
+            setDestAddressInput('');
+            setDestCoords({ lat: null, lon: null });
+            setEditingDestId(null);
             
             const updated = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/public/companies/${destCompany.id}/destinations`).then(r => r.json());
             setDestinations(updated);
         } catch (err) {
             toast.error(err.message);
         }
+    };
+
+    const handleEditDestination = (dest) => {
+        setEditingDestId(dest.id);
+        setDestForm({
+            name: dest.name || '',
+            address: dest.address || '',
+            imageUrl: dest.imageUrl || '',
+            iconEmoji: dest.iconEmoji || '📍'
+        });
+        setDestAddressInput(dest.address || '');
+        setDestCoords({ lat: dest.lat, lng: dest.lon });
     };
 
     const handleDeleteDestination = async (id) => {
@@ -269,14 +337,60 @@ export default function SuperAdminDashboard() {
                 <DialogContent>
                     {/* Add Form */}
                     <Box component="form" onSubmit={handleAddDestination} sx={{ mt: 2, mb: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <Typography variant="subtitle2">Add New Hub Shortcut</Typography>
+                        <Typography variant="subtitle2" fontWeight="bold">
+                            {editingDestId ? "✏️ Edit Destination Shortcut" : "⚡ Add New Hub Shortcut"}
+                        </Typography>
                         <Grid container spacing={2}>
-                            <Grid item xs={3}><TextField label="Emoji" value={destForm.iconEmoji} onChange={e => setDestForm({...destForm, iconEmoji: e.target.value})} fullWidth size="small" /></Grid>
-                            <Grid item xs={9}><TextField label="Name (e.g. Airport)" value={destForm.name} onChange={e => setDestForm({...destForm, name: e.target.value})} required fullWidth size="small" /></Grid>
-                            <Grid item xs={12}><TextField label="Full Address" value={destForm.address} onChange={e => setDestForm({...destForm, address: e.target.value})} required fullWidth size="small" /></Grid>
-                            <Grid item xs={12}><TextField label="Background Image URL (Optional)" value={destForm.imageUrl} onChange={e => setDestForm({...destForm, imageUrl: e.target.value})} fullWidth size="small" placeholder="https://images.unsplash.com/..." /></Grid>
+                            <Grid item="true" xs={3}><TextField label="Emoji" value={destForm.iconEmoji} onChange={e => setDestForm({...destForm, iconEmoji: e.target.value})} fullWidth size="small" /></Grid>
+                            <Grid item="true" xs={9}><TextField label="Name (e.g. Airport)" value={destForm.name} onChange={e => setDestForm({...destForm, name: e.target.value})} required fullWidth size="small" /></Grid>
+                            <Grid item="true" xs={12}>
+                                <Autocomplete
+                                    freeSolo
+                                    options={destAddressOptions}
+                                    getOptionLabel={(option) => typeof option === 'string' ? option : option.label}
+                                    value={destAddressInput}
+                                    onChange={(event, newValue) => {
+                                        if (typeof newValue === 'object' && newValue !== null) {
+                                            setDestAddressInput(newValue.label);
+                                            setDestCoords({ lat: newValue.lat, lon: newValue.lon });
+                                        } else {
+                                            setDestAddressInput(newValue || '');
+                                        }
+                                    }}
+                                    onInputChange={(event, newInputValue) => setDestAddressInput(newInputValue)}
+                                    loading={isFetchingDestAddress}
+                                    renderInput={(params) => (
+                                        <TextField 
+                                            {...params}
+                                            label="Full Address (Search street or place name)" 
+                                            required 
+                                            fullWidth 
+                                            helperText="Type street name or city (e.g., Route de l'Aéroport, Entzheim)"
+                                            InputProps={{
+                                                ...params.InputProps,
+                                                endAdornment: (
+                                                    <React.Fragment>
+                                                        {isFetchingDestAddress ? <CircularProgress color="inherit" size={20} /> : null}
+                                                        {params.InputProps?.endAdornment}
+                                                    </React.Fragment>
+                                                ),
+                                            }}
+                                        />
+                                    )}
+                                />
+                            </Grid>
+                            <Grid item="true" xs={12}><TextField label="Background Image URL (Optional)" value={destForm.imageUrl} onChange={e => setDestForm({...destForm, imageUrl: e.target.value})} fullWidth size="small" placeholder="https://images.unsplash.com/..." /></Grid>
                         </Grid>
-                        <Button type="submit" variant="contained" size="small">Add Shortcut</Button>
+                        <Box sx={{ display: 'flex', gap: 1 }}>
+                            <Button type="submit" variant="contained" size="small">
+                                {editingDestId ? "Update Shortcut" : "Add Shortcut"}
+                            </Button>
+                            {editingDestId && (
+                                <Button variant="outlined" size="small" color="inherit" onClick={() => { setEditingDestId(null); setDestForm({ name: '', address: '', lat: '', lon: '', imageUrl: '', iconEmoji: '📍' }); }}>
+                                    Cancel
+                                </Button>
+                            )}
+                        </Box>
                     </Box>
 
                     <Divider />
@@ -288,11 +402,19 @@ export default function SuperAdminDashboard() {
                     ) : (
                         <List dense>
                             {destinations.map(d => (
-                                <ListItem key={d.id} secondaryAction={
-                                    <IconButton edge="end" color="error" size="small" onClick={() => handleDeleteDestination(d.id)}>
-                                        <DeleteIcon />
-                                    </IconButton>
-                                }>
+                                <ListItem 
+                                    key={d.id} 
+                                    secondaryAction={
+                                        <Box>
+                                            <IconButton edge="end" color="primary" size="small" onClick={() => handleEditDestination(d)} sx={{ mr: 1 }}>
+                                                <EditIcon fontSize="small" />
+                                            </IconButton>
+                                            <IconButton edge="end" color="error" size="small" onClick={() => handleDeleteDestination(d.id)}>
+                                                <DeleteIcon fontSize="small" />
+                                            </IconButton>
+                                        </Box>
+                                    }
+                                >
                                     <ListItemText primary={`${d.iconEmoji || '📍'} ${d.name}`} secondary={d.address} />
                                 </ListItem>
                             ))}
