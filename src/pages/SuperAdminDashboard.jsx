@@ -33,20 +33,32 @@ export default function SuperAdminDashboard() {
 
     // Add this useEffect to fetch suggestions as you type in the modal
     useEffect(() => {
-        if (!destAddressInput || destAddressInput.length < 3) {
+        // ✅ Ensure query is at least 3 characters long after trimming whitespace
+        const query = destAddressInput ? destAddressInput.trim() : '';
+        if (query.length < 3) {
             setDestAddressOptions([]);
             return;
         }
         const timer = setTimeout(async () => {
             setIsFetchingDestAddress(true);
             try {
+                // lat/lon bias so searches near Strasbourg prioritize Strasbourg landmarks!
+                const lat = 48.5734;
+                const lon = 7.7521;
                 // Clean the query string
                 const query = destAddressInput.trim();
-                const url = `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(query)}&limit=5`;
+                const url = `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(query)}&lat=${lat}&lon=${lon}&limit=5`;
                 
                 console.log("Fetching address from:", url); // Check console to verify query
                 
                 const res = await fetch(url);
+
+                // If API returns 400 or error, catch it gracefully instead of breaking console
+                if (!res.ok) {
+                    setDestAddressOptions([]);
+                    return;
+                }
+
                 const data = await res.json();
                 
                 console.log("API Response:", data); // Check console to see if features returned
@@ -59,7 +71,7 @@ export default function SuperAdminDashboard() {
                     })));
                 }
             } catch (e) {
-                console.error("Geocoding lookup failed", e);
+                setDestAddressOptions([]);
             } finally {
                 setIsFetchingDestAddress(false);
             }
