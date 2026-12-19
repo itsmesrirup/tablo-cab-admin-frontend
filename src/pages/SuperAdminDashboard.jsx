@@ -33,41 +33,21 @@ export default function SuperAdminDashboard() {
 
     // Add this useEffect to fetch suggestions as you type in the modal
     useEffect(() => {
-        // ✅ Ensure query is at least 3 characters long after trimming whitespace
         const query = destAddressInput ? destAddressInput.trim() : '';
-        if (query.length < 3) {
+        if (query.length < 3 || !/[a-zA-ZÀ-ÿ]/.test(query)) {
             setDestAddressOptions([]);
             return;
         }
+
         const timer = setTimeout(async () => {
             setIsFetchingDestAddress(true);
             try {
-                // lat/lon bias so searches near Strasbourg prioritize Strasbourg landmarks!
-                const lat = 48.5734;
-                const lon = 7.7521;
-                // Clean the query string
-                const query = destAddressInput.trim();
-                const url = `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(query)}&lat=${lat}&lon=${lon}&limit=5`;
-                
-                console.log("Fetching address from:", url); // Check console to verify query
-                
-                const res = await fetch(url);
-
-                // If API returns 400 or error, catch it gracefully instead of breaking console
-                if (!res.ok) {
-                    setDestAddressOptions([]);
-                    return;
-                }
-
+                const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/maps/autocomplete?query=${encodeURIComponent(query)}`);
                 const data = await res.json();
-                
-                console.log("API Response:", data); // Check console to see if features returned
-
-                if (data?.features) {
-                    setDestAddressOptions(data.features.map(f => ({
-                        label: f.properties.label,
-                        lat: f.geometry.coordinates[1],
-                        lon: f.geometry.coordinates[0]
+                if (data?.suggestions) {
+                    setDestAddressOptions(data.suggestions.map(s => ({
+                        label: s.placePrediction.text.text,
+                        placeId: s.placePrediction.placeId
                     })));
                 }
             } catch (e) {
@@ -76,6 +56,7 @@ export default function SuperAdminDashboard() {
                 setIsFetchingDestAddress(false);
             }
         }, 350);
+
         return () => clearTimeout(timer);
     }, [destAddressInput]);
 
@@ -196,13 +177,26 @@ export default function SuperAdminDashboard() {
     const handleAddDestination = async (e) => {
         e.preventDefault();
         try {
-            // Use coordinates selected from autocomplete, or fallback to default Strasbourg center if manual
-            const lat = destCoords.lat || 48.5734;
-            const lon = destCoords.lon || 7.7521;
+            let lat = destCoords.lat || 48.5734;
+            let lon = destCoords.lon || 7.7521;
+
+            // If a placeId was selected or available, fetch precise coords via backend proxy
+            if (destForm.placeId) {
+                try {
+                    const detailsRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/maps/details?placeId=${destForm.placeId}`);
+                    const detailsData = await detailsRes.json();
+                    if (detailsData?.location) {
+                        lat = detailsData.location.latitude;
+                        lon = detailsData.location.longitude;
+                    }
+                } catch (err) {
+                    console.warn("Could not fetch place details, using fallback coords", err);
+                }
+            }
 
             const payload = {
                 name: destForm.name,
-                address: destAddressInput, // Use the verified autocomplete address string
+                address: destAddressInput,
                 iconEmoji: destForm.iconEmoji,
                 imageUrl: destForm.imageUrl,
                 companyId: destCompany.id,
@@ -223,8 +217,8 @@ export default function SuperAdminDashboard() {
             });
             if (!res.ok) throw new Error("Failed to save destination");
             
-            toast.success(editingDestId ? "Destination updated with precise GPS!" : "Destination added with precise GPS!");
-            setDestForm({ name: '', imageUrl: '', iconEmoji: '📍' });
+            toast.success(editingDestId ? "Destination updated!" : "Destination added!");
+            setDestForm({ name: '', imageUrl: '', iconEmoji: '📍', placeId: null });
             setDestAddressInput('');
             setDestCoords({ lat: null, lon: null });
             setEditingDestId(null);
@@ -363,13 +357,20 @@ export default function SuperAdminDashboard() {
                                     value={destAddressInput}
                                     onChange={(event, newValue) => {
                                         if (typeof newValue === 'object' && newValue !== null) {
+                                            // When a verified Google suggestion is clicked
                                             setDestAddressInput(newValue.label);
-                                            setDestCoords({ lat: newValue.lat, lon: newValue.lon });
+                                            setDestForm(prev => ({ ...prev, placeId: newValue.placeId }));
                                         } else {
+                                            // When typed manually
                                             setDestAddressInput(newValue || '');
+                                            setDestForm(prev => ({ ...prev, placeId: null }));
                                         }
                                     }}
-                                    onInputChange={(event, newInputValue) => setDestAddressInput(newInputValue)}
+                                    onInputChange={(event, newInputValue, reason) => {
+                                        if (reason === 'input') {
+                                            setDestAddressInput(newInputValue);
+                                        }
+                                    }}
                                     loading={isFetchingDestAddress}
                                     renderInput={(params) => (
                                         <TextField 

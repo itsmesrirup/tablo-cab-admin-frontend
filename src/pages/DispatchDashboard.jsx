@@ -267,26 +267,34 @@ export default function DispatchDashboard() {
                                             <Select
                                                 value={driverInputs[ride.id] || ''}
                                                 label={t('assignDriver')}
-                                                onChange={(e) => setDriverInputs({ ...driverInputs, [ride.id]: e.target.value })}
+                                                onChange={async (e) => {
+                                                    const newDriver = e.target.value;
+                                                    // 1. Update local state immediately for snappy UI
+                                                    setDriverInputs({ ...driverInputs, [ride.id]: newDriver });
+                                                    
+                                                    // 2. Automatically save to backend instantly
+                                                    try {
+                                                        await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/rides/${ride.id}/driver`, {
+                                                            method: 'PATCH',
+                                                            headers: { 
+                                                                'Content-Type': 'application/json',
+                                                                'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+                                                            },
+                                                            body: JSON.stringify({ assignedDriverName: newDriver })
+                                                        });
+                                                        toast.success(t('driverAssignedSuccess'));
+                                                        fetchData(); // Refresh data cleanly
+                                                    } catch (err) {
+                                                        toast.error(t('failedToUpdate'));
+                                                    }
+                                                }}
                                             >
                                                 <MenuItem value=""><em>Unassigned</em></MenuItem>
-                                                
-                                                {/* If driver was deleted but assigned to this ride, show them as a disabled option */}
-                                                {ride.assignedDriverName && !drivers.some(d => d.name === ride.assignedDriverName) && (
-                                                    <MenuItem value={ride.assignedDriverName} disabled>
-                                                        {ride.assignedDriverName} (Deleted)
-                                                    </MenuItem>
-                                                )}
-
                                                 {drivers.map(d => (
                                                     <MenuItem key={d.id} value={d.name}>{d.name} ({d.phoneNumber})</MenuItem>
                                                 ))}
                                             </Select>
                                         </FormControl>
-
-                                        <IconButton color="primary" onClick={() => handleSaveDriver(ride.id)} title="Save Driver">
-                                            <SaveIcon />
-                                        </IconButton>
 
                                         {/* WhatsApp Button */}
                                         <IconButton color="success" onClick={() => sendWhatsAppToDriver(ride)} title="Send via WhatsApp">
